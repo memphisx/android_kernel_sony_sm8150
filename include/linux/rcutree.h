@@ -79,7 +79,6 @@ unsigned long get_state_synchronize_rcu(void);
 void cond_synchronize_rcu(unsigned long oldstate);
 unsigned long get_state_synchronize_sched(void);
 void cond_synchronize_sched(unsigned long oldstate);
-void kfree_rcu_scheduler_running(void);
 
 void rcu_idle_enter(void);
 void rcu_idle_exit(void);
