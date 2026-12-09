@@ -674,7 +674,7 @@ config USB_CONFIGFS_F_MDM_DATA
 	  USB QTI modem data function driver.
 
 config USB_ANDROID_PRODUCTION
-	boolean "Production capable Android gadget"
+	bool "Production capable Android gadget"
 	depends on USB_CONFIGFS
 	default n
 	help
