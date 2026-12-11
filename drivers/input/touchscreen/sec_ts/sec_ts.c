@@ -1117,7 +1117,7 @@ static void sec_ts_read_event(struct sec_ts_data *ts)
 					if (ret)
 						input_err(true, &ts->client->dev, "%s: failed get power status\n", __func__);
 
-					if (!status.display_power) {
+					if (!status.display_power || ts->display_lp) {
 						input_report_key(ts->input_dev, KEY_WAKEUP, 1);
 						input_sync(ts->input_dev);
 						input_report_key(ts->input_dev, KEY_WAKEUP, 0);
@@ -3174,6 +3174,8 @@ int drm_notifier_callback(struct notifier_block *self, unsigned long event, void
 			input_info(true, &ts->client->dev, "Before: %s\n",
 				(blank == DRM_BLANK_POWERDOWN) ? "Powerdown" :
 				(blank == DRM_BLANK_UNBLANK) ? "Unblank" :
+				(blank == DRM_BLANK_LP) ? "LP" :
+				(blank == DRM_BLANK_NOLP) ? "NoLP" :
 				 "???");
 			switch (blank) {
 			case DRM_BLANK_POWERDOWN:
@@ -3201,9 +3203,28 @@ int drm_notifier_callback(struct notifier_block *self, unsigned long event, void
 			input_info(true, &ts->client->dev, "After: %s\n",
 				(blank == DRM_BLANK_POWERDOWN) ? "Powerdown" :
 				(blank == DRM_BLANK_UNBLANK) ? "Unblank" :
+				(blank == DRM_BLANK_LP) ? "LP" :
+				(blank == DRM_BLANK_NOLP) ? "NoLP" :
 				 "???");
 			switch (blank) {
 			case DRM_BLANK_POWERDOWN:
+				ts->display_lp = false;
+				break;
+			case DRM_BLANK_LP:
+				/* Doze: the chip watches for a double tap in LPM instead of reporting touches. */
+				/* The panel can report LP before its Unblank; the resume below then re-arms. */
+				ts->display_lp = ts->plat_data->sod_mode.status;
+				if (ts->display_lp && ts->power_status == SEC_TS_STATE_POWER_ON) {
+					sec_ts_set_irq(ts, true);
+					sec_ts_set_lowpowermode(ts, TO_LOWPOWER_MODE);
+				}
+				break;
+			case DRM_BLANK_NOLP:
+				if (ts->display_lp) {
+					ts->display_lp = false;
+					if (ts->power_status == SEC_TS_STATE_LPM)
+						sec_ts_set_lowpowermode(ts, TO_TOUCH_MODE);
+				}
 				break;
 			case DRM_BLANK_UNBLANK:
 				if (!ts->after_work.done && !ts->after_work.err) {
@@ -3213,6 +3234,10 @@ int drm_notifier_callback(struct notifier_block *self, unsigned long event, void
 					input_info(true, &ts->client->dev, "start@%ld.%06ld\n",
 						time.tv_sec, time.tv_nsec);
 					sec_ts_resume(ts);
+					if (ts->display_lp && ts->power_status == SEC_TS_STATE_POWER_ON) {
+						sec_ts_set_irq(ts, true);
+						sec_ts_set_lowpowermode(ts, TO_LOWPOWER_MODE);
+					}
 					get_monotonic_boottime(&time);
 					input_info(true, &ts->client->dev, "end@%ld.%06ld\n",
 						time.tv_sec, time.tv_nsec);

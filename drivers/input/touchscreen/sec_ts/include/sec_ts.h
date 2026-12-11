@@ -944,6 +944,7 @@ struct sec_ts_data {
 	 */
 	struct mutex aod_mutex;
 	bool aod_pending;
+	bool display_lp;	/* panel dozing: touch sleeps in LPM, double tap wakes */
 	u8 aod_pending_lowpower_mode;
 };
 

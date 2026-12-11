@@ -24,6 +24,8 @@
 enum {
 	DRM_BLANK_UNBLANK,
 	DRM_BLANK_POWERDOWN,
+	DRM_BLANK_LP,		/* panel on in its low-power (doze) state */
+	DRM_BLANK_NOLP,		/* panel back to normal from LP1/LP2 */
 };
 
 struct drm_ext_event {

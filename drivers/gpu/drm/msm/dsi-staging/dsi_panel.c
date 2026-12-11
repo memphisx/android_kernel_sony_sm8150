@@ -23,6 +23,7 @@
 #include "dsi_panel.h"
 #include "dsi_ctrl_hw.h"
 #include "dsi_parser.h"
+#include <linux/drm_notify.h>
 
 #ifdef CONFIG_DRM_SDE_SPECIFIC_PANEL
 #include "dsi_panel_driver.h"
@@ -4094,9 +4095,20 @@ error:
 	return rc;
 }
 
+#ifdef CONFIG_DRM_SDE_SPECIFIC_PANEL
+/* Tell the touch driver the panel entered or left doze, so it can arm its wake gestures. */
+static void dsi_panel_notify_lp(int blank)
+{
+	struct drm_ext_event event = { .data = &blank };
+
+	drm_notifier_call_chain(DRM_EXT_EVENT_AFTER_BLANK, &event);
+}
+#endif
+
 int dsi_panel_set_lp1(struct dsi_panel *panel)
 {
 	int rc = 0;
+	bool was_on;
 
 	if (!panel) {
 		pr_err("invalid params\n");
@@ -4104,6 +4116,8 @@ int dsi_panel_set_lp1(struct dsi_panel *panel)
 	}
 
 	mutex_lock(&panel->panel_lock);
+	was_on = panel->power_mode != SDE_MODE_DPMS_LP1 &&
+		 panel->power_mode != SDE_MODE_DPMS_LP2;
 	if (!panel->panel_initialized)
 		goto exit;
 
@@ -4125,12 +4139,17 @@ int dsi_panel_set_lp1(struct dsi_panel *panel)
 		       panel->name, rc);
 exit:
 	mutex_unlock(&panel->panel_lock);
+#ifdef CONFIG_DRM_SDE_SPECIFIC_PANEL
+	if (!rc && was_on && panel->panel_initialized)
+		dsi_panel_notify_lp(DRM_BLANK_LP);
+#endif
 	return rc;
 }
 
 int dsi_panel_set_lp2(struct dsi_panel *panel)
 {
 	int rc = 0;
+	bool was_on;
 
 	if (!panel) {
 		pr_err("invalid params\n");
@@ -4138,6 +4157,8 @@ int dsi_panel_set_lp2(struct dsi_panel *panel)
 	}
 
 	mutex_lock(&panel->panel_lock);
+	was_on = panel->power_mode != SDE_MODE_DPMS_LP1 &&
+		 panel->power_mode != SDE_MODE_DPMS_LP2;
 	if (!panel->panel_initialized)
 		goto exit;
 
@@ -4147,6 +4168,10 @@ int dsi_panel_set_lp2(struct dsi_panel *panel)
 		       panel->name, rc);
 exit:
 	mutex_unlock(&panel->panel_lock);
+#ifdef CONFIG_DRM_SDE_SPECIFIC_PANEL
+	if (!rc && was_on && panel->panel_initialized)
+		dsi_panel_notify_lp(DRM_BLANK_LP);
+#endif
 	return rc;
 }
 
@@ -4190,6 +4215,10 @@ int dsi_panel_set_nolp(struct dsi_panel *panel)
 		       panel->name, rc);
 exit:
 	mutex_unlock(&panel->panel_lock);
+#ifdef CONFIG_DRM_SDE_SPECIFIC_PANEL
+	if (!rc && panel->panel_initialized)
+		dsi_panel_notify_lp(DRM_BLANK_NOLP);
+#endif
 	return rc;
 }
 
